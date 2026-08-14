@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>뷰니스 프라이싱 검색</title>
+<style>
+  :root {
+    --primary: #1a73e8;
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --border: #e2e5ea;
+    --text: #202124;
+    --text-sub: #5f6368;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    padding: 32px 16px 20px;
+    text-align: center;
+  }
+  header h1 {
+    font-size: 26px;
+    margin: 0 0 4px;
+  }
+  header p {
+    color: var(--text-sub);
+    font-size: 13px;
+    margin: 0;
+  }
+
+  .search-wrap {
+    max-width: 720px;
+    margin: 0 auto 20px;
+    padding: 0 16px;
+  }
+  .search-box {
+    display: flex;
+    align-items: center;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    padding: 10px 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .search-box input {
+    flex: 1;
+    border: none;
+    outline: none;
+    font-size: 16px;
+    padding: 6px 4px;
+    background: transparent;
+  }
+  .search-box svg { flex-shrink: 0; color: var(--text-sub); }
+
+  .filters {
+    max-width: 1100px;
+    margin: 0 auto 8px;
+    padding: 0 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+  .filters select {
+    padding: 8px 12px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .filters button.reset {
+    padding: 8px 14px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text-sub);
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .filters button.reset:hover { background: #f1f3f4; }
+
+  .status-bar {
+    max-width: 1100px;
+    margin: 4px auto 16px;
+    padding: 0 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--text-sub);
+  }
+  .status-bar .refresh-btn {
+    border: none;
+    background: none;
+    color: var(--primary);
+    cursor: pointer;
+    font-size: 12px;
+    text-decoration: underline;
+  }
+
+  .content {
+    max-width: 1100px;
+    margin: 0 auto 60px;
+    padding: 0 16px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  thead th {
+    background: #fafbfc;
+    text-align: left;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text-sub);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+  }
+  thead th:hover { color: var(--primary); }
+  thead th .arrow { font-size: 10px; margin-left: 2px; }
+  tbody td {
+    padding: 10px 12px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody tr:hover { background: #f8f9fb; }
+  tbody tr:last-child td { border-bottom: none; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.discount { text-align: right; color: #d93025; font-weight: 600; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    background: #e8f0fe;
+    color: var(--primary);
+  }
+
+  .empty-state, .loading-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-sub);
+  }
+  .result-count {
+    font-weight: 600;
+    color: var(--primary);
+  }
+
+  @media (max-width: 700px) {
+    table { display: block; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>뷰니스 프라이싱 검색</h1>
+  <p>제품 · 구성 · 판매채널별 정가 / 상시가 / 할인율을 검색하세요</p>
+</header>
+
+<div class="search-wrap">
+  <div class="search-box">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+    <input id="searchInput" type="text" placeholder="상품명, 채널명, 카테고리로 검색 (예: 콤부차, 쿠팡, 이너뷰티)">
+  </div>
+</div>
+
+<div class="filters" id="filters">
+  <select id="f_category"><option value="">카테고리 전체</option></select>
+  <select id="f_region"><option value="">국내/해외 전체</option></select>
+  <select id="f_type"><option value="">구분 전체</option></select>
+  <select id="f_channelType"><option value="">채널유형 전체</option></select>
+  <select id="f_channel"><option value="">채널명 전체</option></select>
+  <button class="reset" id="resetBtn">필터 초기화</button>
+</div>
+
+<div class="status-bar">
+  <span id="statusText">데이터 불러오는 중...</span>
+  <button class="refresh-btn" id="refreshBtn">지금 새로고침</button>
+</div>
+
+<div class="content" id="content">
+  <div class="loading-state">데이터를 불러오는 중입니다...</div>
+</div>
+
+<script>
+// ===== 설정 =====
+const SHEET_ID = "1hRQntsu-jNWVdciP9_g6lDEric2z_aPe_GKJNuvnEpM";
+const GID = "565808739";
+const AUTO_REFRESH_MS = 60000; // 1분마다 자동 새로고침
+
+// 시트 헤더 -> 내부 필드명 매핑 (헤더 텍스트 기준으로 자동 탐색)
+const FIELD_MAP = {
+  "No": "no",
+  "상품명(SKU)": "product",
+  "옵션(구성)": "option",
+  "카테고리": "category",
+  "국내/해외": "region",
+  "구분": "type",
+  "채널유형": "channelType",
+  "채널명": "channel",
+  "택배비": "shipping",
+  "정가": "listPrice",
+  "상시가(실판매가)": "salePrice",
+  "할인율": "discount"
+};
+
+let rawRows = [];
+
+function buildGvizUrl() {
+  return `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&gid=${GID}&_ts=${Date.now()}`;
+}
+
+function loadData() {
+  document.getElementById("statusText").textContent = "데이터 불러오는 중...";
+  const script = document.createElement("script");
+  script.src = buildGvizUrl();
+  script.onerror = () => {
+    document.getElementById("statusText").textContent = "데이터를 불러오지 못했습니다. 시트 공유 설정을 확인해주세요.";
+  };
+  document.body.appendChild(script);
+  setTimeout(() => script.remove(), 5000);
+}
+
+// gviz 콜백 (google.visualization.Query.setResponse 로 호출됨)
+window.google = { visualization: { Query: { setResponse: handleResponse } } };
+
+function handleResponse(resp) {
+  try {
+    const cols = resp.table.cols.map(c => c.label);
+    const rows = resp.table.rows;
+
+    const idxMap = {};
+    cols.forEach((label, i) => {
+      if (FIELD_MAP[label]) idxMap[FIELD_MAP[label]] = i;
+    });
+
+    const parsed = [];
+    for (const row of rows) {
+      const cells = row.c;
+      const getVal = (key) => {
+        const i = idxMap[key];
+        if (i === undefined || !cells[i]) return null;
+        return cells[i].f !== undefined && cells[i].f !== null ? cells[i].f : cells[i].v;
+      };
+      const product = getVal("product");
+      if (!product) continue; // 빈 행 스킵
+
+      parsed.push({
+        no: getVal("no"),
+        product: product,
+        option: getVal("option"),
+        category: getVal("category") || "",
+        region: getVal("region") || "",
+        type: getVal("type") || "",
+        channelType: getVal("channelType") || "",
+        channel: getVal("channel") || "",
+        shipping: getVal("shipping") || "",
+        listPrice: cells[idxMap["listPrice"]] ? cells[idxMap["listPrice"]].v : null,
+        salePrice: cells[idxMap["salePrice"]] ? cells[idxMap["salePrice"]].v : null,
+        discount: cells[idxMap["discount"]] ? cells[idxMap["discount"]].v : null,
+      });
+    }
+
+    rawRows = parsed;
+    populateFilters(parsed);
+    render();
+    const now = new Date();
+    document.getElementById("statusText").innerHTML =
+      `<span class="result-count">${parsed.length}</span>건의 데이터 · 마지막 업데이트 ${now.toLocaleTimeString("ko-KR")}`;
+  } catch (e) {
+    console.error(e);
+    document.getElementById("statusText").textContent = "데이터 처리 중 오류가 발생했습니다.";
+  }
+}
+
+function uniqueSorted(arr, key) {
+  return [...new Set(arr.map(r => r[key]).filter(v => v))].sort((a, b) => String(a).localeCompare(String(b), 'ko'));
+}
+
+let filtersInitialized = false;
+function populateFilters(data) {
+  if (filtersInitialized) return; // 필터 옵션 목록은 최초 1회만 구성 (선택값 유지)
+  filtersInitialized = true;
+
+  const map = [
+    ["f_category", "category"],
+    ["f_region", "region"],
+    ["f_type", "type"],
+    ["f_channelType", "channelType"],
+    ["f_channel", "channel"],
+  ];
+  for (const [selId, key] of map) {
+    const sel = document.getElementById(selId);
+    uniqueSorted(data, key).forEach(v => {
+      const opt = document.createElement("option");
+      opt.value = v;
+      opt.textContent = v;
+      sel.appendChild(opt);
+    });
+  }
+}
+
+function formatNum(v) {
+  if (v === null || v === undefined || v === "") return "-";
+  return Number(v).toLocaleString("ko-KR") + "원";
+}
+
+function formatPct(v) {
+  if (v === null || v === undefined || v === "" || isNaN(v)) return "-";
+  return (v * 100).toFixed(1) + "%";
+}
+
+let sortState = { key: null, dir: 1 };
+
+function getFiltered() {
+  const q = document.getElementById("searchInput").value.trim().toLowerCase();
+  const category = document.getElementById("f_category").value;
+  const region = document.getElementById("f_region").value;
+  const type = document.getElementById("f_type").value;
+  const channelType = document.getElementById("f_channelType").value;
+  const channel = document.getElementById("f_channel").value;
+
+  let rows = rawRows.filter(r => {
+    if (category && r.category !== category) return false;
+    if (region && r.region !== region) return false;
+    if (type && r.type !== type) return false;
+    if (channelType && r.channelType !== channelType) return false;
+    if (channel && r.channel !== channel) return false;
+    if (q) {
+      const haystack = `${r.product} ${r.category} ${r.channel} ${r.channelType} ${r.region} ${r.type}`.toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (sortState.key) {
+    rows = [...rows].sort((a, b) => {
+      let av = a[sortState.key], bv = b[sortState.key];
+      if (typeof av === "string") av = av.toLowerCase();
+      if (typeof bv === "string") bv = bv.toLowerCase();
+      if (av === null || av === undefined) av = "";
+      if (bv === null || bv === undefined) bv = "";
+      if (av < bv) return -1 * sortState.dir;
+      if (av > bv) return 1 * sortState.dir;
+      return 0;
+    });
+  }
+  return rows;
+}
+
+const COLUMNS = [
+  { key: "product", label: "상품명(SKU)" },
+  { key: "option", label: "구성" },
+  { key: "category", label: "카테고리" },
+  { key: "region", label: "국내/해외" },
+  { key: "type", label: "구분" },
+  { key: "channelType", label: "채널유형" },
+  { key: "channel", label: "채널명" },
+  { key: "shipping", label: "택배비" },
+  { key: "listPrice", label: "정가", num: true },
+  { key: "salePrice", label: "상시가", num: true },
+  { key: "discount", label: "할인율", num: true },
+];
+
+function render() {
+  const rows = getFiltered();
+  const content = document.getElementById("content");
+
+  if (rows.length === 0) {
+    content.innerHTML = `<div class="empty-state">검색 결과가 없습니다.<br>검색어나 필터 조건을 변경해보세요.</div>`;
+    return;
+  }
+
+  let thead = "<thead><tr>";
+  for (const col of COLUMNS) {
+    let arrow = "";
+    if (sortState.key === col.key) arrow = `<span class="arrow">${sortState.dir === 1 ? "▲" : "▼"}</span>`;
+    thead += `<th data-key="${col.key}">${col.label}${arrow}</th>`;
+  }
+  thead += "</tr></thead>";
+
+  let tbody = "<tbody>";
+  for (const r of rows) {
+    tbody += "<tr>";
+    tbody += `<td>${r.product}</td>`;
+    tbody += `<td><span class="badge">${r.option ?? "-"}</span></td>`;
+    tbody += `<td>${r.category}</td>`;
+    tbody += `<td>${r.region}</td>`;
+    tbody += `<td>${r.type}</td>`;
+    tbody += `<td>${r.channelType}</td>`;
+    tbody += `<td>${r.channel}</td>`;
+    tbody += `<td>${r.shipping}</td>`;
+    tbody += `<td class="num">${formatNum(r.listPrice)}</td>`;
+    tbody += `<td class="num">${formatNum(r.salePrice)}</td>`;
+    tbody += `<td class="discount">${formatPct(r.discount)}</td>`;
+    tbody += "</tr>";
+  }
+  tbody += "</tbody>";
+
+  content.innerHTML = `<table>${thead}${tbody}</table>`;
+
+  content.querySelectorAll("th").forEach(th => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.key;
+      if (sortState.key === key) sortState.dir *= -1;
+      else { sortState.key = key; sortState.dir = 1; }
+      render();
+    });
+  });
+}
+
+// ===== 이벤트 바인딩 =====
+document.getElementById("searchInput").addEventListener("input", render);
+["f_category", "f_region", "f_type", "f_channelType", "f_channel"].forEach(id => {
+  document.getElementById(id).addEventListener("change", render);
+});
+document.getElementById("resetBtn").addEventListener("click", () => {
+  document.getElementById("searchInput").value = "";
+  ["f_category", "f_region", "f_type", "f_channelType", "f_channel"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+  sortState = { key: null, dir: 1 };
+  render();
+});
+document.getElementById("refreshBtn").addEventListener("click", loadData);
+
+// ===== 초기 로드 + 자동 새로고침 =====
+loadData();
+setInterval(loadData, AUTO_REFRESH_MS);
+</script>
+
+</body>
+</html>
